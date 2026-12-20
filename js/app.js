@@ -172,7 +172,13 @@ function screen(html, home) {
   ON_HOME = !!home;
   app.innerHTML = soundBtn() + '<div class="screen">' + html + '</div>';
   window.scrollTo(0, 0);
-  if (home) { menuOn(); setTimeout(musicChip, 500); } else menuOff();
+  if (home) { menuOn(); setTimeout(musicChip, 500); }
+  else {
+    menuOff();
+    /* زرار الموسيقى كان بيفضل معلّق فوق شاشات اللعب ويغطي أزرار تحتها */
+    const mb = document.querySelector('.musicbtn');
+    if (mb && mb.parentNode) mb.parentNode.removeChild(mb);
+  }
 }
 function bump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 
@@ -232,7 +238,7 @@ function renderHome() {
     '</div>' +
     '<h2 class="homeh">الشلل — آخر ٧ أيام</h2>' +
     '<div id="weekly-board" class="board"><p class="lede">بيحمّل…</p></div>' +
-    '<p class="foot" style="padding-bottom:72px">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">v0.5 · build 1</span></p>',
+    '<p class="foot" style="padding-bottom:72px">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">v0.5 · build 2</span></p>',
     true
   );
   if (window.ACC && ACC.weekly) { try { ACC.weekly(); } catch (e) {} }
