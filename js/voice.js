@@ -326,7 +326,7 @@
       (checksAnswers() ? '<div class="vheard" id="vheard"><span class="lbl">بتقول</span><span class="txt" id="vheard-txt"></span></div>' : '') +
       (V.mode === 'browser' ? '<p class="lede" id="vspk" style="font-size:11.5px;opacity:.72;margin-top:2px">' + esc(V.spk.text || '') + '</p>' : '') +
       meterHtml +
-      (V.mode === 'browser'
+      (V.mode !== 'volume'
         ? '<div class="btnrow" style="margin:10px 0 0"><button class="btn ghost" id="vmic" data-act="v-mic">' +
           esc(V.micNote || 'المايك شغّال') + '</button></div>'
         : '') +
@@ -497,6 +497,13 @@
     addLog('mic tap — إعادة تسليح');
     V.spk.capFails = 0;
     V.spk.want = true;
+    if (V.mode === 'native') {
+      /* كوبري التطبيق بيمسك علم on؛ لازم stop الأول وإلا start مش هيعمل حاجة */
+      try { if (window.EhSpeech && window.EhSpeech.stop) window.EhSpeech.stop(); } catch (e) {}
+      micBtn('بنشغّل المايك…', false);
+      try { window.EhSpeech.start(); } catch (e) {}
+      return;
+    }
     try {
       if (V.rec) { V.rec.onend = null; V.rec.onerror = null; V.rec.abort(); }
     } catch (e) {}
@@ -711,6 +718,7 @@
       observe(r.rms);
     }
     if (r.text) {
+      if (V.spk.capFails) { V.spk.capFails = 0; micBtn('المايك شغّال', false); }
       if (r.final) V.finalText = String(r.text).trim();
       else { V.interim = String(r.text).trim(); showHeard(V.interim); }
     }
@@ -720,10 +728,32 @@
     }
   };
 
+  /* التطبيق: لما تطبيق تاني ياخد المايك الكوبري بيبعت busy (أو audio-capture).
+     ده مش نهاية الجولة — بنعيد التسليح لوحدنا، ولو فشل مرتين ورا بعض بنستنى ضغطة */
+  var MIC_TAKEN = { 'busy': 1, 'audio-capture': 1, 'audio': 1, 'client': 1, 'recognizer-busy': 1 };
   window.EhSpeechError = function (e) {
     var code = (e && e.code) || 'unsupported';
     var msg = (e && e.message) || '';
     if (code === 'no-speech') return;
+    if (MIC_TAKEN[code]) {
+      V.spk.capFails = (V.spk.capFails || 0) + 1;
+      V.spk.lastErr = code;
+      addLog('app error ' + code);
+      try { if (window.EhSpeech && window.EhSpeech.stop) window.EhSpeech.stop(); } catch (x) {}
+      if (V.spk.capFails >= 2) {
+        addLog('app error x' + V.spk.capFails + ' — بنستنى ضغطة على المايك');
+        micBtn('اضغط مرة تانية', true);
+        setSpk('المايك مشغول — اضغط مرة تانية');
+        return;
+      }
+      micBtn('المايك اتسحب — بنرجّعه', false);
+      setSpk('المايك اتسحب — بنرجّعه…');
+      setTimeout(function () {
+        if (!V.on || V.done) return;
+        try { window.EhSpeech.start(); } catch (x) {}
+      }, 600);
+      return;
+    }
     speechFail(code, msg);
   };
 
