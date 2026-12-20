@@ -13,7 +13,7 @@
     mode: 'volume',       /* native | browser | volume */
     rec: null,
     spk: { alive: false, want: false, starting: false, restarts: 0, lastErr: '', text: '', primed: false },
-    langIdx: 0,
+    log: [], langIdx: 0, langOk: '',
     roundStart: 0,
     text: '', interim: '', finalText: null, done: false, wait: 0, it: null,
     /* الصوت */
@@ -165,7 +165,12 @@
   function open() {
     stop();
     V.mode = speechMode();
-    V.langIdx = 0;
+    V.langIdx = 0; V.langOk = '';
+    if (!V.log.length) {
+      addLog('SpeechRecognition=' + (srCtor() ? 'yes' : 'NO') + '  EhSpeech=' + (window.EhSpeech ? 'yes' : 'no') +
+        '  mode=' + V.mode);
+      addLog('UA: ' + (navigator.userAgent || '?'));
+    }
     var note;
     if (V.mode === 'browser') {
       note = 'الإجابة بتتسمع من كلامك في المتصفح. الإجابة الصح = نقطتين، ومفيش قياس علو صوت هنا (ده في التطبيق).';
@@ -184,7 +189,7 @@
       '<div class="btnrow" style="margin-top:10px">' +
       '<button class="btn ghost" data-act="v-go" data-team="1">شلة — كلكم مع بعض</button></div>' +
       '<p class="foot" style="margin-top:14px">كل سؤال ليه ' + num(QSEC) + ' ثواني. لو مسمعناش كلام، السؤال بيتلغي.</p>' +
-      '<p class="foot" style="opacity:.6;font-size:11px">v0.5 · build 3</p>'
+      '<p class="foot" style="opacity:.6;font-size:11px">v0.5 · build 4</p>'
     );
   }
 
@@ -202,7 +207,8 @@
     V.micErr = '';
     V.sess = { lo: null, hi: null, n: 0 };
     V.spk.restarts = 0; V.spk.lastErr = ''; V.spk.primed = true;
-    V.langIdx = 0;
+    V.langIdx = 0; V.langOk = '';
+    addLog('begin mode=' + V.mode + '  SR=' + (srCtor() ? 'yes' : 'NO'));
 
     /* بنشغّل السمّاع هنا جوّه ضغطة الزرار نفسها — كروم بيطلب إنه يبدأ من جيستشر،
        مش بعد سلسلة وعود (جيت يوميديا + ثانيتين كاليبريشن) */
@@ -224,6 +230,7 @@
     if (V.mode === 'browser') {
       V.hasRms = false;
       V.micErr = '';
+      addLog('browser path: no getUserMedia, recogniser owns the mic');
       return startDeck();
     }
 
@@ -318,7 +325,8 @@
       (V.mode === 'browser' ? '<p class="lede" id="vspk" style="font-size:11.5px;opacity:.72;margin-top:2px">' + esc(V.spk.text || '') + '</p>' : '') +
       meterHtml +
       '<div class="vtime"><i id="vtime"></i></div>' +
-      '<div class="vpts" id="vpts">' + (V.hasRms ? '٠ من ٤' : (V.mode === 'browser' ? '٠ من ٢' : 'الإجابة بس')) + '</div>'
+      '<div class="vpts" id="vpts">' + (V.hasRms ? '٠ من ٤' : (V.mode === 'browser' ? '٠ من ٢' : 'الإجابة بس')) + '</div>' +
+      logHtml()
     );
     round(it);
   }
@@ -328,6 +336,23 @@
 
   /* ---------- سجل أحداث السمّاع: بنشوف بعيننا هو بيحصل إيه — للتشخيص بس ---------- */
   var LANGS = ['ar-EG', 'ar', 'ar-SA', ''];   /* آخر واحد = لغة المتصفح زي ما هي */
+
+  function stamp() {
+    var d = new Date(), p = function (n, w) { return String(n).padStart(w || 2, '0'); };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '.' + p(d.getMilliseconds(), 3);
+  }
+  function addLog(m) {
+    V.log.push(stamp() + '  ' + m);
+    if (V.log.length > 240) V.log.shift();
+    var el = document.getElementById('vlog');
+    if (el) { el.textContent = V.log.join('\n'); el.scrollTop = el.scrollHeight; }
+  }
+  function logHtml() {
+    if (!V.log.length) return '';
+    return '<div id="vlog" style="max-height:26vh;overflow:auto;background:#14201F;color:#EFE0BE;' +
+      'font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left;padding:8px 10px;' +
+      'border-radius:8px;white-space:pre-wrap;margin:12px 0 70px;opacity:.94">' + esc(V.log.join('\n')) + '</div>';
+  }
 
   function setSpk(txt) {
     V.spk.text = txt || '';
@@ -348,13 +373,17 @@
     /* بنطلب خدمة جوجل مش الموديل اللي على الجهاز: عربي (مصر) مالوش باك على الجهاز،
        ولما الموديل مش موجود السمّاع بيفضل ساكت من غير أي خطأ */
     try { rec.processLocally = false; } catch (e) {}
+    addLog('constructed  lang=' + (L || '(default)') + '  processLocally=' + (rec.processLocally === true));
 
     var snd = function (w) { var el = document.getElementById('vsnd'); if (el) el.style.width = w; };
-    rec.onsoundstart = function () { snd('35%'); };
-    rec.onspeechstart = function () { snd('100%'); };
-    rec.onspeechend = function () { snd('20%'); };
+    rec.onaudiostart = function () { addLog('audiostart'); };
+    rec.onsoundstart = function () { addLog('soundstart'); snd('35%'); };
+    rec.onspeechstart = function () { addLog('speechstart'); snd('100%'); };
+    rec.onspeechend = function () { addLog('speechend'); snd('20%'); };
+    rec.onnomatch = function () { addLog('nomatch'); };
 
     rec.onstart = function () {
+      addLog('onstart');
       V.spk.alive = true; V.spk.starting = false; V.spk.restarts = 0; V.spk.lastErr = '';
       setSpk('السمّاع شغّال');
     };
@@ -369,6 +398,11 @@
         if (r.isFinal) fin += txt + ' ';
         else mid += txt + ' ';
       }
+      if (fin.trim() || mid.trim()) {
+        addLog('result ' + (fin.trim() ? 'FINAL' : 'interim') + ' "' + (fin.trim() || mid.trim()) + '"' +
+          (V.langOk ? '' : '  lang=' + (LANGS[V.langIdx] || 'default')));
+        if (!V.langOk) V.langOk = LANGS[V.langIdx] || 'default';
+      }
       if (mid.trim()) { V.interim = mid.trim(); showHeard(V.interim); }
       if (fin.trim()) {
         V.finalText = ((V.finalText || '') + ' ' + fin.trim()).trim();
@@ -380,9 +414,17 @@
       var code = (ev && ev.error) || '';
       V.spk.lastErr = code;
       V.spk.alive = false;
+      addLog('error ' + code);
+      try {
+        var tr = V.stream ? V.stream.getTracks() : [];
+        var live = 0;
+        for (var ti = 0; ti < tr.length; ti++) if (tr[ti].readyState === 'live') live++;
+        addLog('tracks live=' + live + ' total=' + tr.length + '  hasRms=' + V.hasRms);
+      } catch (e) { addLog('tracks ?'); }
       /* اللغة مش مدعومة أو الشبكة رفضت: بنجرّب اللغة اللي بعدها بدل ما نقف */
       if ((code === 'language-not-supported' || code === 'network') && V.langIdx < LANGS.length - 1) {
         V.langIdx++;
+        addLog('lang fallback -> ' + (LANGS[V.langIdx] || 'default'));
         try { if (V.rec) V.rec.abort(); } catch (e) {}
         V.rec = null; V.spk.starting = false;
         setTimeout(function () { if (V.spk.want) startSpeech(); }, 300);
@@ -397,6 +439,7 @@
     };
     /* كروم بينهي السمّاع لوحده (وبيتجاهل continuous على أندرويد) — بنعيد تشغيله طول الجولة */
     rec.onend = function () {
+      addLog('end');
       V.spk.alive = false; V.spk.starting = false;
       if (!V.spk.want) return;
       if (V.spk.restarts >= 400) { setSpk('السمّاع وقف (' + (V.spk.lastErr || 'ended') + ')'); return; }
@@ -419,12 +462,14 @@
     V.spk.starting = true;
     try {
       if (!V.rec) V.rec = newRec();
+      addLog('start()');
       V.rec.start();
     } catch (e) {
       V.spk.starting = false;
       var name = (e && (e.name || e.code)) || 'error';
       if (name === 'InvalidStateError') { V.spk.alive = true; return; }
       V.spk.lastErr = name;
+      addLog('start() threw ' + name + (e && e.message ? ': ' + e.message : ''));
       setSpk('السمّاع مش راضي يبدأ: ' + name);
       /* بنعرض السبب على الشاشة بدل ما نفضل ساكتين */
       if (V.on) speechFail('denied', 'السمّاع مش راضي يبدأ (' + name + (e && e.message ? ': ' + e.message : '') + ').');
@@ -564,7 +609,8 @@
       '<div class="scorebar"><span class="lbl">مجموعك</span>' +
       '<span class="val"><b>' + num(V.pts) + '</b><i>من ' + num(V.deck.length * V.per) + '</i></span></div>' +
       '<div class="btnrow" style="margin-top:10px">' +
-      '<button class="btn primary" data-act="v-next">السؤال اللي بعده</button></div>'
+      '<button class="btn primary" data-act="v-next">السؤال اللي بعده</button></div>' +
+      logHtml()
     );
   }
 
