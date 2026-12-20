@@ -203,7 +203,7 @@ function mediaBlock(it) {
 const MODES = [
   { key: 'single', cls: 'm1', n: '١', ico: '', name: 'سينجل بائس', desc: 'لوحدك مع الموبايل. اكتب إجابتك واللعبة هتصحّحها.' },
   { key: 'judge', cls: 'm2', n: '٢', ico: '', name: 'الحكم نو فير', desc: 'انت الحكم. بتقرا السؤال والإجابة، وبتقرر مين عرف.' },
-  { key: 'pass', cls: 'm3', n: '٣', ico: '', name: 'عالمكشوف', desc: 'الموبايل بيلف. كل واحد يمسح بإيده ويكشف إجابته.' },
+  { key: 'pass', cls: 'm3', n: '٣', ico: '', name: 'ما تباصي', desc: 'كل لاعب بياخد سؤاله. عرفت؟ بتكمل. غلطت؟ الدور بيروح للي بعدك.' },
   { key: 'nowords', cls: 'm4', n: '٤', ico: '', name: 'صوتك ميطلعش', desc: 'فريقين. شرح بالإيماء بس، والوقت بيجري.' },
   { key: 'voice', cls: 'm5', n: '٥', ico: '', name: 'علي صوتك', desc: 'إجابتك بالصوت. لازم تبقى صح، وأعلى صوت = نقط أكتر.' }
 ];
@@ -232,7 +232,7 @@ function renderHome() {
     '</div>' +
     '<h2 class="homeh">الشلل — آخر ٧ أيام</h2>' +
     '<div id="weekly-board" class="board"><p class="lede">بيحمّل…</p></div>' +
-    '<p class="foot" style="padding-bottom:72px">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">v0.4.2 · build 16</span></p>',
+    '<p class="foot" style="padding-bottom:72px">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">v0.5 · build 1</span></p>',
     true
   );
   if (window.ACC && ACC.weekly) { try { ACC.weekly(); } catch (e) {} }
@@ -411,7 +411,7 @@ function judgeNext() {
   renderJudgeTurn();
 }
 
-/* ---------- عالمكشوف (الموبايل بيلف) ---------- */
+/* ---------- ما تباصي (كل لاعب بياخد سؤاله لوحده) ---------- */
 function startPass() {
   S.mode = 'pass';
   if (!pool(S.cat).length) { toast('مفيش أسئلة في القسم ده'); return; }
@@ -420,8 +420,8 @@ function startPass() {
 function renderPassSetup() {
   screen(
     topbar(backBtn(), pill(esc(S.cat))) +
-    '<h1>عالمكشوف</h1>' +
-    '<p class="lede">الموبايل بيلف على اللاعبين. كل واحد ياخده لوحده، يمسح بإيده ويكشف إجابته، والباقي بيختاروا مين عرف.</p>' +
+    '<h1>ما تباصي</h1>' +
+    '<p class="lede">كل لاعب بياخد الموبايل لوحده ويشوف سؤاله. عرفت؟ بتكمل وتاخد اللي بعده. غلطت أو قلت «مش عارف»؟ الدور بيروح للاعب اللي بعدك.</p>' +
     '<div class="setup"><span class="lbl">عدد اللاعبين</span><div class="stepper">' +
     '<button data-act="p-minus" aria-label="أقل">−</button><span class="n">' + num(S.n) + '</span>' +
     '<button data-act="p-plus" aria-label="أكتر">+</button></div></div>' +
@@ -430,95 +430,81 @@ function renderPassSetup() {
 }
 function passStart() {
   S.players = []; for (let i = 0; i < S.n; i++) S.players.push('لاعب ' + num(i + 1));
-  S.scores = S.players.map(() => 0); S.turn = 0; S.round = 1;
+  S.scores = S.players.map(() => 0);
+  S.turn = 0; S.round = 1; S.pi = 0; S.tok = 0;
   S.deck = deckFor(S.cat, 999);
+  if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
   renderHandoff();
 }
 function renderHandoff() {
   screen(
-    topbar(backBtn(), pill('جولة ' + num(S.round))) +
+    topbar(backBtn(), pill('دور ' + esc(S.players[S.turn]))) +
     '<div class="handoff"><div class="who">سلّم الموبايل لـ</div><div class="name">' + esc(S.players[S.turn]) + '</div>' +
-    '<p class="note">محدش يبص معاك. امسح بإيدك على الورق، وأول ما تلمس هيطلعلك تختار مين عرف.</p>' +
+    '<p class="note">محدش يبص معاك. سؤالك هيطلع لوحده.</p>' +
+    scoreChips(S.players, S.scores) +
     '<button class="btn primary" data-act="p-ready" style="max-width:320px">أنا جاهز</button></div>'
   );
 }
 function renderPassTurn() {
-  const it = S.deck[S.turn % S.deck.length];
+  if (S.pi >= S.deck.length) return renderBoard(true);
+  const it = S.deck[S.pi];
   screen(
-    topbar(pill(esc(S.players[S.turn]), 'red'), pill('جولة ' + num(S.round))) +
+    topbar(pill(esc(S.players[S.turn]), 'red'), pill('سؤال ' + num(S.pi + 1))) +
     qCard(it) +
-    '<div class="scratch" id="sc">' +
-    '<div class="under">' + (it.reveal && !it.video ? shot(it.reveal, 'underimg') : '') + ansbox(it, true) + '</div>' +
-    '<canvas id="scv"></canvas></div>' +
-    '<div class="whoknew" id="passbtns" style="display:none"></div>' +
-    '<button class="btn ghost sm" id="skipscratch" data-act="p-skip">مش عارف تمسح؟ دوس هنا</button>' +
-    '<div class="meta" id="passmeta"><span>امسح الورق بإيدك</span><b>' + esc(S.players[S.turn]) + '</b></div>'
+    (mediaBlock(it) ? '<div class="answer hidden" id="ans">' + mediaBlock(it) + '</div>' : '') +
+    '<div class="actions" id="actbox">' +
+    '<div class="guessrow" id="guessrow"><input id="guess" type="text" inputmode="text" dir="rtl" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="اكتب إجابتك هنا"><button class="btn primary" data-act="p-check">اكد</button></div>' +
+    '<button class="btn ghost sm" data-act="p-pass" id="passbtn">مش عارف — باصي</button>' +
+    '<div class="verdict" id="verdict"></div>' +
+    '<div class="scorebar"><span class="lbl">' + esc(S.players[S.turn]) + '</span>' +
+    '<span class="val"><b id="score">' + num(S.scores[S.turn]) + '</b><i>من ' + num(S.target) + '</i></span></div></div>'
   );
-  S.locked = false;
-  requestAnimationFrame(() => mountScratch());
+  const inp = $('#guess');
+  if (inp) {
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); passCheck(false); } });
+    inp.addEventListener('focus', () => setTimeout(() => { try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 350));
+  }
 }
-/* عالمكشوف: أول ما يلمس الورق، الإجابة بتتكشف وبوب أب "مين عرف؟" بيطلع */
-function openWhoKnew() {
-  if (S.locked) return;
-  S.locked = true;
-  const cv = $('#scv'); if (cv) cv.classList.add('gone');
-  const scw = $('#sc'); if (scw) scw.classList.add('reveal');
-  const scr = $('.screen'); if (scr) scr.classList.add('whoopen');
-  const sk = $('#skipscratch'); if (sk) sk.style.display = 'none';
-  const pb = $('#passbtns');
-  const mt = $('#passmeta');
-  if (mt) mt.innerHTML = '<span>اختار مين عرف</span><b>' + esc(S.players[S.turn]) + '</b>';
-  if (!pb) return;
-  pb.innerHTML =
-    '<div class="wk-h">مين اللي عرف؟</div>' +
-    '<div class="wk-grid">' + S.players.map(function (p, i) {
-      return '<button class="btn wk" data-act="p-pick" data-i="' + i + '">' + esc(p) + '</button>';
-    }).join('') + '</div>' +
-    '<button class="btn ghost wk-none" data-act="p-none">محدش عرف</button>';
-  pb.style.display = 'block';
-  sfx('stamp'); buzz(14);
-  setTimeout(function () { try { pb.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 80);
-}
-function scratchDone() { openWhoKnew(); }
-function passPick(i) {
-  if (i >= 0 && i < S.scores.length) { S.scores[i] += 1; sfx('correct'); buzz(18); }
-  else { sfx('wrong'); }
-  const w = atTarget(S.scores);
-  if (w >= 0) return renderWin(S.players, S.scores, w, 'p-again');
-  nextTurn();
-}
-function mountScratch() {
-  const wrap = $('#sc'), cv = $('#scv');
-  if (!wrap || !cv) return;
-  const rect = wrap.getBoundingClientRect();
-  const w = Math.max(1, Math.round(rect.width)), h = Math.max(1, Math.round(rect.height));
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#EFE0BE'; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(20,32,31,.10)';
-  for (let y = 6; y < h; y += 9) for (let x = 6; x < w; x += 9) { ctx.beginPath(); ctx.arc(x, y, 1.1, 0, 7); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(20,32,31,.18)'; ctx.lineWidth = 3;
-  ctx.strokeRect(10, 10, w - 20, h - 20);
-  ctx.fillStyle = 'rgba(20,32,31,.62)';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '900 17px Cairo, system-ui, sans-serif';
-  ctx.fillText('امسح بإيدك', w / 2, h / 2 - 8);
-  ctx.font = '900 12px Cairo, system-ui, sans-serif';
-  ctx.fillText('كشف الإجابة', w / 2, h / 2 + 16);
+/* الإجابة بتتصحح بالكتابة، والسمّاع مابيدخلش هنا */
+function passCheck(skip) {
+  const it = S.deck[S.pi]; if (!it) return;
+  const inp = $('#guess');
+  const guess = inp ? inp.value : '';
+  if (!skip && !guess.trim()) { toast('اكتب إجابتك الأول'); if (inp) inp.focus(); return; }
+  const ok = skip ? false : (answerMatches(guess, it.answer) || (it.extras || []).some(x => answerMatches(guess, x)));
+  const tok = ++S.tok;
 
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); sfx('erase'); openWhoKnew(); });
-}
-function passScore(hit) {
-  S.scores[S.turn] += hit ? 1 : 0;
-  if (hit) { sfx('correct'); buzz(18); } else { sfx('wrong'); }
-  nextTurn();
-}
-function nextTurn() {
-  S.turn++;
-  if (S.turn >= S.players.length) { S.turn = 0; return renderBoard(false); }
-  renderHandoff();
+  const a = $('#ans'); if (a) { a.classList.remove('hidden'); a.classList.add('revealed'); }
+  const qc = $('.qcard'); if (qc) qc.classList.add('revealed');
+  const gr = $('#guessrow'); if (gr) gr.style.display = 'none';
+  const pb = $('#passbtn'); if (pb) pb.style.display = 'none';
+  const v = $('#verdict');
+
+  if (ok) {
+    S.scores[S.turn] += 1;
+    sfx('correct'); buzz(16);
+    const sc = $('#score'); if (sc) sc.textContent = num(S.scores[S.turn]);
+    if (v) { v.className = 'verdict show good'; v.innerHTML = 'صح ✔ — كمل يا ' + esc(S.players[S.turn]) + '<span class="ansv">' + esc(it.answer) + '</span>'; }
+    const w = atTarget(S.scores);
+    if (w >= 0) { setTimeout(function () { if (S.tok === tok) renderWin(S.players, S.scores, w, 'p-again'); }, 1100); return; }
+    S.pi++;
+    setTimeout(function () { if (S.tok === tok) renderPassTurn(); }, 1100);
+    return;
+  }
+
+  sfx('wrong');
+  S.pi++;
+  if (v) {
+    v.className = 'verdict show bad';
+    v.innerHTML = (skip ? 'باصي للاعب اللي بعدك' : 'غلط ✘ — باصي للاعب اللي بعدك') +
+      '<span class="ansv">' + esc(it.answer) + '</span>';
+  }
+  setTimeout(function () {
+    if (S.tok !== tok) return;
+    S.turn = (S.turn + 1) % S.players.length;
+    S.round++;
+    renderHandoff();
+  }, 1900);
 }
 function renderBoard(final) {
   const best = Math.max.apply(null, S.scores);
@@ -533,10 +519,10 @@ function renderBoard(final) {
     return;
   }
   sfx('tap');
-  screen(topbar(backBtn(), pill('جولة ' + num(S.round) + ' خلصت')) +
-    '<h1>النتيجة لحد دلوقتي</h1><div class="board">' + rows + '</div>' +
-    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="p-final">اقفل اللعبة</button>' +
-    '<button class="btn primary" data-act="p-nextround">جولة كمان</button></div>');
+  screen(topbar(backBtn(), pill('خلصت الأسئلة')) +
+    '<h1>النتيجة</h1><div class="board">' + rows + '</div>' +
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+    '<button class="btn primary" data-act="p-again">لعبة تانية</button></div>');
 }
 
 /* ---------- صوتك ميطلعش ---------- */
@@ -718,9 +704,8 @@ function onClick(e) {
     case 'p-plus': if (S.n < 12) { S.n++; el.parentNode.querySelector('.n').textContent = num(S.n); sfx('tap'); } return;
     case 'p-go': sfx('open'); passStart(); return;
     case 'p-ready': renderPassTurn(); sfx('open'); return;
-    case 'p-skip': openWhoKnew(); return;
-    case 'p-pick': passPick(parseInt(el.dataset.i, 10)); return;
-    case 'p-none': passPick(-1); return;
+    case 'p-check': passCheck(false); return;
+    case 'p-pass': passCheck(true); return;
     case 'p-nextround': S.round++; renderHandoff(); return;
     case 'p-final': renderBoard(true); return;
     case 'p-again': passStart(); return;

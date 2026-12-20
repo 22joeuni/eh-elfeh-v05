@@ -302,7 +302,7 @@
         if (!res || !res.length) return;
         var box = document.getElementById('acc-board');
         if (!box) return;
-        var names = { single: 'سينجل', judge: 'حكم', pass: 'عالمكشوف', nowords: 'صوتك ميطلعش' };
+        var names = { single: 'سينجل', judge: 'حكم', pass: 'ما تباصي', nowords: 'صوتك ميطلعش' };
         box.innerHTML += '<h2 style="margin:14px 0 6px;font-size:16px">آخر الجلسات</h2>' + res.map(function (r) {
           var pname = '';
           for (var k = 0; k < rank.length; k++) { if (rank[k].player_id === r.player_id) pname = rank[k].username; }
@@ -521,7 +521,7 @@
   var WMODES = [
     { key: 'voice', name: 'علي صوتك', title: 'أكتر شلة عاملة دوشة', ico: '🎤' },
     { key: 'judge', name: 'الحكم نو فير', title: 'أكتر شلة نرجسية', ico: '👑' },
-    { key: 'pass', name: 'عالمكشوف', title: 'أكتر شلة مش بتخبي حاجة', ico: '👀' },
+    { key: 'pass', name: 'ما تباصي', title: 'أكتر شلة مش بتخبي حاجة', ico: '👀' },
     { key: 'nowords', name: 'صوتك ميطلعش', title: 'أكتر شلة بتفهم بالإشارة', ico: '🤫' },
     { key: 'single', name: 'سينجل بائس', title: 'أكتر شلة بتلعب لوحدها', ico: '📱' }
   ];

@@ -49,17 +49,28 @@
     return prev[n];
   }
 
-  /* كلمتين زي بعض؟ فرق حرف واحد مسموح للكلمات الطويلة */
+  /* الحروف المضعّفة (الشدة بتيجي حرفين في النص) — بنطبقها في الاتجاهين */
+  function squash(v) { return v.replace(/(.)\1+/g, '$1'); }
+
+  /* كلمتين زي بعض؟ بنسامح على قد طول الكلمة، وبنقبل الكلمة اللي بداية التانية
+     (السمّاع كتير بيقطع آخر الكلمة) */
   function wordOk(a, b) {
     if (a === b) return true;
-    if (b.length <= 2) return false;
-    return lev(a, b) <= 1;
+    a = squash(a); b = squash(b);
+    if (a === b) return true;
+    var la = a.length, lb = b.length, mn = Math.min(la, lb), mx = Math.max(la, lb);
+    if (mn <= 2) return false;
+    var allowed = mx <= 4 ? 1 : Math.floor(mx / 4);
+    if (lev(a, b) <= allowed) return true;
+    if (mn >= 4 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)) return true;
+    return false;
   }
 
-  /* الإجابة ظاهرة في الكلام؟ (أي مكان) + تسامح حرف واحد، أو تشابه عام لو الكلام قصير */
+  /* الإجابة ظاهرة في الكلام؟ (أي مكان) — بتسامح كبير لأن الغلط من السمّاع مش من اللاعب */
   function matches(transcript, answer) {
     var t = words(transcript), a = words(answer);
     if (!a.length || !t.length) return false;
+
     if (a.length <= t.length) {
       for (var i = 0; i + a.length <= t.length; i++) {
         var ok = true;
@@ -69,12 +80,30 @@
         if (ok) return true;
       }
     }
-    var ts = t.join(' '), as = a.join(' ');
-    var tol = Math.max(1, Math.floor(as.length * 0.15));
-    return lev(ts, as) <= tol;
+
+    var used = [], all = true;
+    for (var k = 0; k < a.length; k++) {
+      var hit = -1;
+      for (var m = 0; m < t.length; m++) {
+        if (used.indexOf(m) >= 0) continue;
+        if (wordOk(t[m], a[k])) { hit = m; break; }
+      }
+      if (hit < 0) { all = false; break; }
+      used.push(hit);
+    }
+    if (all) return true;
+
+    var ts = squash(t.join('')), as = squash(a.join(''));
+    if (ts === as) return true;
+    if (as.length >= 4 && ts.indexOf(as) >= 0) return true;   /* الكلام ملزوق: «ابنالوزعوام» */
+    if (ts.length >= 4 && as.indexOf(ts) >= 0) return true;
+    if (lev(ts, as) <= Math.max(1, Math.floor(as.length * 0.2))) return true;
+
+    var tol = Math.max(1, Math.floor(a.join(' ').length * 0.2));
+    return lev(t.join(' '), a.join(' ')) <= tol;
   }
 
-  var API = { norm: norm, words: words, lev: lev, matches: matches };
+  var API = { norm: norm, words: words, lev: lev, matches: matches, wordOk: wordOk };
   if (typeof window !== 'undefined') window.ARMATCH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();
