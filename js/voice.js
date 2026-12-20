@@ -12,7 +12,8 @@
     deck: [], i: 0, pts: 0, team: false, timer: null, raf: 0, on: false,
     mode: 'volume',       /* native | browser | volume */
     rec: null,
-    spk: { alive: false, want: false, starting: false, restarts: 0, lastErr: '', text: '', primed: false },
+    spk: { alive: false, want: false, starting: false, restarts: 0, lastErr: '', text: '', primed: false, capFails: 0 },
+    micNote: '',          /* اللي مكتوب على زرار المايك */
     log: [], langIdx: 0, langOk: '',
     roundStart: 0,
     text: '', interim: '', finalText: null, done: false, wait: 0, it: null,
@@ -304,6 +305,7 @@
     if (V.i >= V.deck.length) return renderEnd();
     var it = V.deck[V.i];
     V.interim = ''; V.finalText = null; V.done = false; V.it = it;
+    V.micNote = 'المايك شغّال';
     V.round = { floor: null, peak: null };
     V.lastRms = 0; V.meter = 0;
     V.roundStart = performance.now();
@@ -324,6 +326,10 @@
       (checksAnswers() ? '<div class="vheard" id="vheard"><span class="lbl">بتقول</span><span class="txt" id="vheard-txt"></span></div>' : '') +
       (V.mode === 'browser' ? '<p class="lede" id="vspk" style="font-size:11.5px;opacity:.72;margin-top:2px">' + esc(V.spk.text || '') + '</p>' : '') +
       meterHtml +
+      (V.mode === 'browser'
+        ? '<div class="btnrow" style="margin:10px 0 0"><button class="btn ghost" id="vmic" data-act="v-mic">' +
+          esc(V.micNote || 'المايك شغّال') + '</button></div>'
+        : '') +
       '<div class="vtime"><i id="vtime"></i></div>' +
       '<div class="vpts" id="vpts">' + (V.hasRms ? '٠ من ٤' : (V.mode === 'browser' ? '٠ من ٢' : 'الإجابة بس')) + '</div>' +
       logHtml()
@@ -385,6 +391,8 @@
     rec.onstart = function () {
       addLog('onstart');
       V.spk.alive = true; V.spk.starting = false; V.spk.restarts = 0; V.spk.lastErr = '';
+      V.spk.capFails = 0;
+      micBtn('المايك شغّال', false);
       setSpk('السمّاع شغّال');
     };
     rec.onresult = function (ev) {
@@ -432,7 +440,29 @@
       }
       if (code === 'no-speech' || code === 'aborted') { setSpk('مسمعناش كلام لسه (' + code + ')'); return; }
       if (code === 'not-allowed' || code === 'service-not-allowed') return speechFail('denied', 'السمّاع محتاج إذن المايك (' + code + ').');
-      if (code === 'audio-capture') return speechFail('busy', 'السمّاع مش لاقي المايك (audio-capture).');
+      /* المايك اتسحب مننا (مكالمة/واتساب/تطبيق تاني) — ده مش نهاية الجولة:
+         بنسجّله ونعيد التسليح لوحدنا، ولو فشل مرتين ورا بعض بنستنى ضغطة من اللاعب */
+      if (code === 'audio-capture') {
+        V.spk.capFails = (V.spk.capFails || 0) + 1;
+        V.spk.alive = false; V.spk.starting = false;
+        try { if (V.rec) { V.rec.onend = null; V.rec.abort(); } } catch (e) {}
+        V.rec = null;
+        if (V.spk.capFails >= 2) {
+          addLog('audio-capture x' + V.spk.capFails + ' — بنستنى ضغطة على المايك');
+          micBtn('اضغط مرة تانية', true);
+          setSpk('المايك مشغول — اضغط مرة تانية');
+          return;
+        }
+        addLog('audio-capture — بنعيد التسليح لوحدنا');
+        micBtn('المايك اتسحب — بنرجّعه', false);
+        setSpk('المايك اتسحب — بنرجّعه…');
+        setTimeout(function () {
+          if (!V.spk.want || !V.on || V.done) return;
+          V.spk.starting = false; V.spk.alive = false;
+          startSpeech();
+        }, 600);
+        return;
+      }
       if (code === 'network') return speechFail('unsupported', 'السمّاع محتاج نت عشان يشتغل (network).');
       if (code === 'language-not-supported') return speechFail('unsupported', 'السمّاع مش بيدعم عربي (مصر) على الجهاز ده (language-not-supported).');
       return speechFail('unsupported', 'السمّاع وقف: ' + code);
@@ -448,6 +478,32 @@
       setTimeout(function () { if (V.spk.want) startSpeech(); }, 220);
     };
     return rec;
+  }
+
+  function micBtn(txt, alert) {
+    V.micNote = txt || '';
+    var el = document.getElementById('vmic');
+    if (!el) return;
+    el.textContent = txt || 'المايك';
+    el.className = 'btn ' + (alert ? 'primary' : 'ghost');
+    el.style.fontSize = '13px';
+    el.style.padding = '9px 14px';
+  }
+
+  /* إعادة تسليح السمّاع بضغطة من اللاعب — من غير ما نلمس السؤال ولا النقط.
+     لازم تتنادى جوه الضغطة نفسها، لأن آيفون مش بيدّي المايك من غير جيستشر */
+  function rearm() {
+    if (!V.on || V.done) return;
+    addLog('mic tap — إعادة تسليح');
+    V.spk.capFails = 0;
+    V.spk.want = true;
+    try {
+      if (V.rec) { V.rec.onend = null; V.rec.onerror = null; V.rec.abort(); }
+    } catch (e) {}
+    V.rec = null;
+    V.spk.alive = false; V.spk.starting = false;
+    micBtn('بنشغّل المايك…', false);
+    startSpeech();
   }
 
   function startSpeech() {
@@ -640,6 +696,7 @@
   function onAction(act, el) {
     if (act === 'v-go') { begin(el.dataset.team === '1'); return true; }
     if (act === 'v-retry') { begin(V.team); return true; }
+    if (act === 'v-mic') { rearm(); return true; }
     if (act === 'v-next') { next(); return true; }
     if (act === 'v-again') { open(); return true; }
     return false;
