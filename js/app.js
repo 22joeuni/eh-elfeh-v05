@@ -228,7 +228,7 @@ function renderHome() {
     '<span class="desc">' + m.desc + '</span></span></span></button>').join('');
   screen(
     topbar(brand(), pill(num(ALL.length) + ' سؤال') + (window.ACC ? ACC.chip() : '')) +
-    '<div class="hero"><h1>امسح. اكشف.<br>واضحك.</h1><div class="sub">' + num(ALL.length) + ' سؤال مصري في ' + num(MODES.length) + ' ألعاب</div></div>' +
+    '<div class="hero"><h1>احنا بنتكلم<br>إفيهات</h1><div class="sub">' + num(ALL.length) + ' سؤال مصري في ' + num(MODES.length) + ' ألعاب</div></div>' +
     '<div class="chips">' + chips + '</div>' +
     '<div class="modes">' + cards + '</div>' +
     '<div class="installbox">' +
@@ -238,7 +238,7 @@ function renderHome() {
     '</div>' +
     '<h2 class="homeh">الشلل — آخر ٧ أيام</h2>' +
     '<div id="weekly-board" class="board"><p class="lede">بيحمّل…</p></div>' +
-    '<p class="foot" style="padding-bottom:72px">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">v0.5 · build 2</span></p>',
+    '<p class="foot" style="padding-bottom:72px">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">v0.5 · build 3</span></p>',
     true
   );
   if (window.ACC && ACC.weekly) { try { ACC.weekly(); } catch (e) {} }

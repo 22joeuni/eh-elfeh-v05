@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#EFE0BE">
-<meta name="description" content="ايه الإفيه: لعبة أمثال وجمل وميمز مصرية على موبايل واحد. امسح بإيدك واكشف الإجابة.">
-<title>ايه الإفيه v0.5</title>
+<meta name="description" content="ايه الإفيه — احنا بنتكلم إفيهات. لعبة أمثال وجمل وميمز مصرية على موبايل واحد.">
+<meta property="og:title" content="ايه الإفيه — احنا بنتكلم إفيهات">
+<meta property="og:description" content="لعبة أمثال وجمل وميمز مصرية على موبايل واحد.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://22joeuni.github.io/eh-elfeh-v05/icons/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<title>ايه الإفيه — احنا بنتكلم إفيهات</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
@@ -13,7 +18,7 @@
 <link rel="stylesheet" href="css/app.css?v=10">
 </head>
 <body>
-<div id="splash"><div class="wrap"><div class="bar"></div><div class="word">ايه <em>الإفيه</em></div><div class="dot">امسح، اكشف، واضحك</div></div></div>
+<div id="splash"><div class="wrap"><div class="bar"></div><div class="word">ايه <em>الإفيه</em></div><div class="dot">احنا بنتكلم إفيهات</div></div></div>
 <div id="app" class="app"></div>
 <noscript><p style="padding:24px;font-family:sans-serif">اللعبة محتاجة JavaScript.</p></noscript>
 <script src="js/gate.js?v=1"></script>
@@ -21,7 +26,7 @@
 /* بوابة التيستر: مفيش أي سكربت من اللعبة بيتحمّل قبل ما نتأكد من الدور */
 (function () {
   var FILES = ['js/content.js?v=2', 'js/remote.js?v=1', 'js/sound.js?v=1', 'js/stats.js?v=1',
-    'js/app.js?v=19', 'js/account.js?v=12', 'js/ar-match.js?v=2', 'js/voice.js?v=17', 'js/install.js?v=3'];
+    'js/app.js?v=20', 'js/account.js?v=12', 'js/ar-match.js?v=2', 'js/voice.js?v=17', 'js/install.js?v=3'];
   function noSplash() { var s = document.getElementById('splash'); if (s && s.parentNode) s.parentNode.removeChild(s); }
   function loadGame() {
     var i = 0;
